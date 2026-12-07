@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/REPLACE_GITHUB_USER/kind-gitops-lab.git
+    repoURL: https://github.com/robertchen/kind-gitops-lab.git
     targetRevision: main
     path: clusters/kind
   destination:
