@@ -3,3 +3,6 @@ kind: Kustomization
 resources:
   - nginx-app.yaml
   - monitoring-app.yaml
+  - envoy-gateway-app.yaml
+  - gateway-app.yaml
+  - jenkins-app.yaml

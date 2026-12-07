@@ -1,0 +1,16 @@
+# One shared entry point. Apps attach to it with an HTTPRoute
+# (host-based routing, e.g. jenkins.local -> jenkins-service).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: eg
+  namespace: envoy-gateway-system
+spec:
+  gatewayClassName: eg
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: All

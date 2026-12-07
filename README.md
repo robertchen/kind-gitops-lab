@@ -1,4 +1,4 @@
-# KIND GitOps Lab: Argo CD + Prometheus + Grafana
+# KIND GitOps Lab: Argo CD + Prometheus + Grafana + Jenkins
 
 A ready-to-push GitOps lab for an **existing KIND cluster** running inside an Ubuntu VM.
 The iMac host reaches the web UIs through SSH local port forwarding.
@@ -8,6 +8,9 @@ The iMac host reaches the web UIs through SSH local port forwarding.
 - GitHub repository: Kubernetes desired state
 - Argo CD: watches `clusters/kind` and manages child Applications
 - Nginx demo: deployed from `apps/nginx`
+- Envoy Gateway: Gateway API controller, installed by Argo CD from the `gateway-helm` OCI chart
+- Shared Gateway `eg` (GatewayClass + EnvoyProxy + Gateway): deployed from `apps/gateway`
+- Jenkins: deployed from `apps/jenkins` (Deployment + PVC + Service + HTTPRoute on `jenkins.local`)
 - kube-prometheus-stack: installed by Argo CD from the Prometheus Community Helm repository
 - Grafana / Prometheus / Alertmanager / Argo CD: reached from the iMac through SSH tunnels
 
@@ -60,6 +63,9 @@ The first script installs Argo CD into the existing cluster. The second applies 
 Argo CD then creates:
 - `nginx-demo` Application
 - `monitoring` Application
+- `envoy-gateway` Application
+- `gateway` Application
+- `jenkins` Application
 
 Initial image pulls and Prometheus Operator CRD installation can take several minutes.
 
@@ -93,6 +99,7 @@ Default endpoints inside the VM:
 - Alertmanager: `127.0.0.1:9093`
 - Argo CD: `127.0.0.1:8080` (HTTPS)
 - Nginx demo: `127.0.0.1:8088`
+- Envoy Gateway (Jenkins via `jenkins.local`): `127.0.0.1:8081`
 
 Get credentials:
 
@@ -123,6 +130,7 @@ ssh -N \
   -L 9093:127.0.0.1:9093 \
   -L 8080:127.0.0.1:8080 \
   -L 8088:127.0.0.1:8088 \
+  -L 8081:127.0.0.1:8081 \
   ubuntu@VM_IP
 ```
 
@@ -135,8 +143,52 @@ Keep that Terminal window open. Then use the iMac browser:
 | Alertmanager | http://localhost:9093 |
 | Argo CD | https://localhost:8080 |
 | Nginx demo | http://localhost:8088 |
+| Jenkins | http://jenkins.local:8081 |
 
 The Argo CD endpoint uses a self-signed certificate; accept the browser warning for this local lab.
+
+## Jenkins
+
+Traffic path:
+
+```
+Mac browser  http://jenkins.local:8081
+  -> SSH tunnel -> VM 127.0.0.1:8081 (kubectl port-forward)
+  -> Envoy Gateway: Gateway "eg" + HTTPRoute (host-based routing on jenkins.local)
+  -> jenkins-service:8080
+  -> Jenkins Deployment (replicas: 1)
+  -> PVC jenkins-home (jobs, plugins, credentials)
+```
+
+On the **iMac**, map the hostname to the tunnel once:
+
+```bash
+echo "127.0.0.1 jenkins.local" | sudo tee -a /etc/hosts
+```
+
+Then open http://jenkins.local:8081 and unlock Jenkins with the initial admin password:
+
+```bash
+kubectl exec -n jenkins deploy/jenkins -- cat /var/jenkins_home/secrets/initialAdminPassword
+```
+
+Checks:
+
+```bash
+kubectl get pods,svc,pvc,httproute -n jenkins
+kubectl get gatewayclass
+kubectl get gateway -n envoy-gateway-system      # PROGRAMMED should be True
+kubectl get pods,svc -n envoy-gateway-system
+curl -H 'Host: jenkins.local' http://127.0.0.1:8081/login -o /dev/null -w '%{http_code}\n'   # inside the VM
+```
+
+Notes:
+- Jenkins data lives on the PVC, so deleting the pod keeps jobs and plugins. Deleting the `jenkins` namespace (or `prune` removing the PVC) deletes them.
+- The Deployment uses `strategy: Recreate` because the volume is ReadWriteOnce.
+- Gateway API roles: `GatewayClass` (which controller), `Gateway` (the shared entry point, owned by the platform team), `HTTPRoute` (per-app routing, owned by the app team). New apps only need their own HTTPRoute.
+- The Envoy data-plane Service is ClusterIP (set in `apps/gateway/envoyproxy.yaml`) because KIND has no LoadBalancer. Its name is generated, so `04-port-forward.sh` finds it by label.
+- On first sync, `gateway` and `jenkins` may show sync errors until `envoy-gateway` has installed the Gateway API CRDs; both Applications retry automatically.
+- If you see `OCI` or `chart not found` errors for `envoy-gateway`, add an Argo CD Helm repository for `docker.io/envoyproxy` with OCI enabled, then refresh.
 
 ## 5. Verify GitOps self-healing
 
@@ -217,7 +269,7 @@ kubectl delete namespace argocd
 To remove monitoring and demo resources manually:
 
 ```bash
-kubectl delete namespace monitoring demo
+kubectl delete namespace monitoring demo jenkins envoy-gateway-system
 ```
 
 This lab is for local learning, not production. Pin chart and container versions, configure authentication/TLS, and review resource limits before using a similar setup in production.

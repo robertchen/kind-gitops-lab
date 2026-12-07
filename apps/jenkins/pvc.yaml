@@ -1,0 +1,14 @@
+# Jenkins home: jobs, plugins, credentials, config.
+# KIND ships the "standard" (rancher local-path) StorageClass as default.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jenkins-home
+  namespace: jenkins
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 5Gi
