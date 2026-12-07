@@ -3,6 +3,8 @@ kind: Service
 metadata:
   name: jenkins-service
   namespace: jenkins
+  labels:
+    app: jenkins
 spec:
   selector:
     app: jenkins

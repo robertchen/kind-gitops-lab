@@ -1,0 +1,24 @@
+# Lets kube-prometheus-stack scrape Jenkins.
+# Requires the Jenkins "Prometheus metrics" plugin (endpoint /prometheus/).
+# The "release: monitoring" label matches the Prometheus serviceMonitorSelector
+# that kube-prometheus-stack sets up for the "monitoring" Helm release.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: jenkins
+  namespace: jenkins
+  labels:
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: jenkins
+  namespaceSelector:
+    matchNames:
+      - jenkins
+  endpoints:
+    - port: http
+      # Trailing slash matters: without it Jenkins answers with a 302 redirect.
+      path: /prometheus/
+      interval: 30s
+      scrapeTimeout: 10s

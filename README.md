@@ -190,6 +190,20 @@ Notes:
 - On first sync, `gateway` and `jenkins` may show sync errors until `envoy-gateway` has installed the Gateway API CRDs; both Applications retry automatically.
 - If you see `OCI` or `chart not found` errors for `envoy-gateway`, add an Argo CD Helm repository for `docker.io/envoyproxy` with OCI enabled, then refresh.
 
+## Jenkins monitoring (Prometheus + Grafana)
+
+1. In Jenkins: **Manage Jenkins -> Plugins -> Available**, install **Prometheus metrics**, then restart Jenkins. The plugin lives on the PVC, so it survives pod restarts.
+2. Argo CD applies `apps/jenkins/servicemonitor.yaml`; Prometheus scrapes `jenkins-service:8080/prometheus/` every 30s.
+3. Grafana imports dashboard **9964 "Jenkins: Performance and Health Overview"** into the **Jenkins** folder (configured in `clusters/kind/monitoring-app.yaml`).
+
+Checks:
+
+```bash
+# Metrics endpoint answers (inside the VM)
+kubectl exec -n jenkins deploy/jenkins -- curl -s localhost:8080/prometheus/ | grep -m5 '^default_jenkins'
+# Prometheus target is UP: open http://localhost:9090/targets and look for serviceMonitor/jenkins/jenkins
+```
+
 ## 5. Verify GitOps self-healing
 
 After the first sync completes, change Nginx replicas from 2 to 4:

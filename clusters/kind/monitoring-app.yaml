@@ -16,6 +16,28 @@ spec:
           enabled: true
           persistence:
             enabled: false
+          # Import community dashboards from grafana.com at startup.
+          dashboardProviders:
+            dashboardproviders.yaml:
+              apiVersion: 1
+              providers:
+                - name: jenkins
+                  orgId: 1
+                  folder: Jenkins
+                  type: file
+                  disableDeletion: false
+                  editable: true
+                  options:
+                    path: /var/lib/grafana/dashboards/jenkins
+          dashboards:
+            jenkins:
+              # https://grafana.com/grafana/dashboards/9964 (needs the Jenkins Prometheus metrics plugin)
+              jenkins-performance-health:
+                gnetId: 9964
+                revision: 1
+                datasource:
+                  - name: DS_PROMETHEUS
+                    value: Prometheus
           resources:
             requests:
               cpu: 100m
