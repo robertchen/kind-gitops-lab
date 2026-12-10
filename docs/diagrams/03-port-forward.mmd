@@ -1,0 +1,5 @@
+flowchart LR
+  C["client<br/>VM 127.0.0.1:8081"] --> KC["kubectl port-forward"]
+  KC -->|"HTTPS stream, WebSocket or SPDY"| API["kube-apiserver :6443"]
+  API -->|"proxy"| KL["kubelet :10250"]
+  KL -->|"into the pod's network namespace"| POD["one pod, targetPort<br/>for Envoy: 10080"]

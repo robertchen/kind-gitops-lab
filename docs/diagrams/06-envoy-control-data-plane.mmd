@@ -1,0 +1,22 @@
+flowchart LR
+  subgraph CP["Control plane"]
+    EGC["envoy-gateway controller<br/>xDS :18000, metrics :19001"]
+  end
+  subgraph CRDS["Gateway API resources in Git"]
+    GC["GatewayClass eg<br/>controllerName gateway.envoyproxy.io/gatewayclass-controller"]
+    EP["EnvoyProxy kind-proxy<br/>Service type ClusterIP, 1 replica"]
+    GW["Gateway eg<br/>listener http :80, routes from all namespaces"]
+    HR["HTTPRoute jenkins<br/>host jenkins.local, path /, to jenkins-service:8080"]
+  end
+  subgraph DP["Data plane"]
+    ENVOY["Envoy Deployment + Service<br/>envoy-envoy-gateway-system-eg-HASH<br/>Service :80 to pod :10080"]
+  end
+  EPS["EndpointSlices of jenkins-service<br/>pod IP :8080"]
+
+  GC -->|"parametersRef"| EP
+  GC --> EGC
+  GW --> EGC
+  HR --> EGC
+  EPS --> EGC
+  EGC -->|"creates Deployment and Service"| ENVOY
+  EGC -->|"pushes listeners, routes, clusters, endpoints over xDS gRPC + mTLS"| ENVOY

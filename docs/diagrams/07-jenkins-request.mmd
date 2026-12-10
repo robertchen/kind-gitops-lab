@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant B as Browser on Mac
+  participant T as SSH tunnel
+  participant P as kubectl port-forward VM 8081
+  participant E as Envoy pod :10080
+  participant J as Jenkins pod :8080
+
+  B->>B: /etc/hosts resolves jenkins.local to 127.0.0.1
+  B->>T: GET / Host jenkins.local:8081 to Mac 127.0.0.1:8081
+  T->>P: VM 127.0.0.1:8081
+  P->>E: via apiserver and kubelet, into pod port 10080
+  E->>E: listener :80 mapped to 10080, match Host jenkins.local, path prefix /
+  E->>J: proxy to pod IP :8080 from EndpointSlice, timeout 300s
+  J-->>E: 200 OK, data read from PVC /var/jenkins_home
+  E-->>B: response

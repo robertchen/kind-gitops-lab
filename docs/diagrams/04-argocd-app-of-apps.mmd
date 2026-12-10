@@ -1,0 +1,7 @@
+flowchart TB
+  ROOT["root-app<br/>path: clusters/kind, Kustomize"]
+  ROOT --> NGINX["nginx-demo<br/>Git: apps/nginx, ns demo"]
+  ROOT --> MON["monitoring<br/>Helm: kube-prometheus-stack, ns monitoring"]
+  ROOT --> EG["envoy-gateway<br/>Helm OCI: docker.io/envoyproxy/gateway-helm v1.10.0"]
+  ROOT --> GW["gateway<br/>Git: apps/gateway, ns envoy-gateway-system<br/>needs Gateway API CRDs from envoy-gateway"]
+  ROOT --> JK["jenkins<br/>Git: apps/jenkins, ns jenkins<br/>needs Gateway API CRDs + ServiceMonitor CRD"]

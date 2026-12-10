@@ -1,0 +1,18 @@
+sequenceDiagram
+  autonumber
+  participant U as Ubuntu script
+  participant M as Mac script
+  participant K as kubectl on Mac
+  participant S as SSH tunnel
+  participant D as Docker port publish
+  participant A as kube-apiserver 6443
+
+  U->>U: kind get kubeconfig to ~/.kind-mac-connect/kubeconfig
+  U->>U: parse API port from server URL, save to api-port
+  M->>U: ssh cat api-port, scp kubeconfig
+  M->>M: rewrite server to https://127.0.0.1:16443
+  M->>S: ssh -fN -L 16443:127.0.0.1:API_PORT
+  K->>S: HTTPS to 127.0.0.1:16443, client cert from kubeconfig
+  S->>D: VM 127.0.0.1:API_PORT
+  D->>A: container port 6443
+  A-->>K: response

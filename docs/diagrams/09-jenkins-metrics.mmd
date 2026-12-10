@@ -1,0 +1,21 @@
+sequenceDiagram
+  autonumber
+  participant J as Jenkins pod :8080
+  participant SM as ServiceMonitor jenkins
+  participant OP as Prometheus Operator
+  participant RL as config-reloader
+  participant P as Prometheus :9090
+  participant G as Grafana :3000
+
+  Note over J: Prometheus metrics plugin exposes GET /prometheus/<br/>collects every N seconds, auth disabled for scraping
+  SM->>OP: new ServiceMonitor with label release=monitoring
+  OP->>OP: matches Prometheus serviceMonitorSelector release=monitoring
+  OP->>RL: writes scrape job into the Prometheus config Secret
+  RL->>P: POST /-/reload
+  P->>P: k8s service discovery, Services in ns jenkins with label app=jenkins, port named http
+  loop every 30s, timeout 10s
+    P->>J: GET http://POD_IP:8080/prometheus/
+    J-->>P: default_jenkins_* and JVM metrics
+  end
+  G->>P: GET /api/v1/query_range with PromQL
+  P-->>G: time series for dashboard 9964

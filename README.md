@@ -1,5 +1,7 @@
 # KIND GitOps Lab: Argo CD + Prometheus + Grafana + Jenkins
 
+> **Architecture (diagrams, ports, data flows):** [docs/architecture.md](docs/architecture.md)
+
 A ready-to-push GitOps lab for an **existing KIND cluster** running inside an Ubuntu VM.
 The iMac host reaches the web UIs through SSH local port forwarding.
 

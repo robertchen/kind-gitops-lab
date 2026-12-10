@@ -1,0 +1,52 @@
+flowchart LR
+  subgraph MAC["iMac host"]
+    direction TB
+    BROWSER["Browser<br/>jenkins.local:8081<br/>localhost:3000 9090 9093 8080 8088"]
+    KUBECTL_MAC["kubectl<br/>server https://127.0.0.1:16443"]
+  end
+
+  subgraph VM["Ubuntu VM 192.168.242.129"]
+    direction TB
+    SSHD["sshd :22"]
+    PF["kubectl port-forward<br/>127.0.0.1 : 3000 9090 9093<br/>8080 8088 8081"]
+    APIHOST["127.0.0.1:API_PORT<br/>Docker-published API port"]
+  end
+
+  subgraph NODE["KIND node container: kind-control-plane"]
+    direction TB
+    API["kube-apiserver :6443<br/>kubelet :10250"]
+    subgraph NS_ARGO["ns argocd"]
+      ARGO["Argo CD"]
+    end
+    subgraph NS_EG["ns envoy-gateway-system"]
+      EGC["envoy-gateway controller :18000"]
+      ENVOY["Envoy proxy :10080"]
+    end
+    subgraph NS_JENKINS["ns jenkins"]
+      JENKINS["Jenkins :8080 :50000"]
+      PVC[("PVC jenkins-home 5Gi")]
+    end
+    subgraph NS_MON["ns monitoring"]
+      PROM["Prometheus :9090"]
+      GRAF["Grafana :3000"]
+      AM["Alertmanager :9093"]
+    end
+    subgraph NS_DEMO["ns demo"]
+      NGINX["nginx x2 :80"]
+    end
+  end
+
+  GITHUB[("GitHub<br/>kind-gitops-lab")]
+
+  KUBECTL_MAC -->|"SSH -L 16443"| SSHD
+  BROWSER -->|"SSH -L 3000 ... 8081"| SSHD
+  SSHD --> APIHOST --> API
+  SSHD --> PF -->|"stream via apiserver + kubelet"| API
+  API --> ENVOY
+  EGC -->|"xDS config"| ENVOY
+  ENVOY -->|"Host jenkins.local"| JENKINS
+  JENKINS --> PVC
+  PROM -->|"scrape /prometheus/ 30s"| JENKINS
+  GRAF -->|"PromQL"| PROM
+  PROM --> AM
+  ARGO -->|"poll ~3 min"| GITHUB

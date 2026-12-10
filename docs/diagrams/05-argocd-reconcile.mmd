@@ -1,0 +1,19 @@
+sequenceDiagram
+  autonumber
+  participant G as GitHub
+  participant R as repo-server :8081
+  participant C as application-controller
+  participant K as kube-apiserver :6443
+
+  loop every ~180s, or on manual refresh
+    C->>R: render desired state for app at main HEAD
+    R->>G: git fetch, or helm pull from chart repo
+    R-->>C: plain manifests, cached in Redis
+    C->>K: read live state, from a watch-based cache
+    C->>C: diff desired vs live, set Synced or OutOfSync
+    alt automated sync and OutOfSync
+      C->>K: apply changes, in sync waves and hooks order
+      C->>K: prune resources removed from Git
+    end
+    C->>C: health check, e.g. Deployment rolled out
+  end

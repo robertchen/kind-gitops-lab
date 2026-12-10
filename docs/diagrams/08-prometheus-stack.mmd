@@ -1,0 +1,20 @@
+flowchart TB
+  subgraph MON["ns monitoring, Helm release monitoring"]
+    OP["Prometheus Operator<br/>:10250, Service :443"]
+    PROM["Prometheus StatefulSet<br/>:9090, retention 2d<br/>+ config-reloader :8080"]
+    AM["Alertmanager StatefulSet<br/>:9093"]
+    GRAF["Grafana Deployment<br/>:3000, Service :80<br/>+ dashboard and datasource sidecars"]
+    KSM["kube-state-metrics :8080"]
+    NE["node-exporter DaemonSet :9100"]
+  end
+  CRD["CRDs: Prometheus, Alertmanager,<br/>ServiceMonitor, PodMonitor, PrometheusRule"]
+
+  CRD --> OP
+  OP -->|"generates scrape config, rules, StatefulSets"| PROM
+  OP --> AM
+  PROM -->|"scrape"| KSM
+  PROM -->|"scrape"| NE
+  PROM -->|"scrape"| KUBELET["kubelet + cAdvisor :10250"]
+  PROM -->|"scrape"| APISERVER["kube-apiserver :6443"]
+  PROM -->|"alerts"| AM
+  GRAF -->|"PromQL, HTTP :9090"| PROM
